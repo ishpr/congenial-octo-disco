@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Penguin take-home. Everything the deployment needs lives in this one stack:
+  an ECR repository for the image, two IAM roles, and one App Runner service.
+  Deleting the stack removes all of it (see destroy.sh).
+
+Parameters:
+  ImageTag:
+    Type: String
+    Default: ""
+    Description: >
+      Tag of the image to run. Empty on the very first deploy, when only the
+      ECR repository is created so there is somewhere to push the image.
+
+Conditions:
+  HasImage: !Not [!Equals [!Ref ImageTag, ""]]
+
+Resources:
+  Repository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Ref AWS::StackName
+      EmptyOnDelete: true # lets stack deletion remove the repo even with images in it
+
+  # Lets App Runner pull the image from ECR.
+  AccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: build.apprunner.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess
+
+  # What the running app is allowed to do: call Claude on Bedrock, nothing else.
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: tasks.apprunner.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: bedrock-invoke
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource: "*"
+
+  # Exactly one instance, because SQLite lives on the instance's local disk.
+  Scaling:
+    Type: AWS::AppRunner::AutoScalingConfiguration
+    Condition: HasImage
+    Properties:
+      AutoScalingConfigurationName: !Sub "${AWS::StackName}-one"
+      MinSize: 1
+      MaxSize: 1
+
+  Service:
+    Type: AWS::AppRunner::Service
+    Condition: HasImage
+    Properties:
+      ServiceName: !Ref AWS::StackName
+      AutoScalingConfigurationArn: !GetAtt Scaling.AutoScalingConfigurationArn
+      InstanceConfiguration:
+        Cpu: "0.25 vCPU"
+        Memory: "0.5 GB"
+        InstanceRoleArn: !GetAtt InstanceRole.Arn
+      HealthCheckConfiguration:
+        Protocol: HTTP
+        Path: /health
+      SourceConfiguration:
+        AutoDeploymentsEnabled: false
+        AuthenticationConfiguration:
+          AccessRoleArn: !GetAtt AccessRole.Arn
+        ImageRepository:
+          ImageRepositoryType: ECR
+          ImageIdentifier: !Sub "${Repository.RepositoryUri}:${ImageTag}"
+          ImageConfiguration:
+            Port: "8080"
+            RuntimeEnvironmentVariables:
+              - { Name: LLM_PROVIDER, Value: bedrock }
+              - { Name: BEDROCK_REGION, Value: !Ref AWS::Region }
+
+Outputs:
+  RepositoryUri:
+    Value: !GetAtt Repository.RepositoryUri
+  ServiceUrl:
+    Condition: HasImage
+    Value: !Sub "https://${Service.ServiceUrl}"

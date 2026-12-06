@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reviewer walkthrough</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="/">App</a>
+    <a href="/walkthrough">Reviewer walkthrough</a>
+    <a href="/docs">API docs</a>
+  </nav>
+
+  <h1>Reviewer walkthrough</h1>
+  <p class="muted">TODO: one-paragraph summary of the problem and what this build does about it.</p>
+
+  <h2 id="live">Live app</h2>
+  <div class="card">
+    <!-- TODO: replace with the final URL on the day -->
+    <p><a id="live-link" href="/">Open the live app</a></p>
+    <p class="muted">Run it locally from the zip: <code>./run.sh</code>, then open <code>http://localhost:8080</code>.</p>
+  </div>
+
+  <h2 id="recording">Build recording</h2>
+  <!-- TODO: replace this placeholder with the embed, for example:
+       <iframe src="RECORDING_URL" width="100%" height="480" allowfullscreen title="Build recording"></iframe>
+       or <video controls src="/static/recording.mp4" width="100%"></video> -->
+  <div class="placeholder">Build recording will be embedded here.</div>
+
+  <h2 id="scenarios">Sample scenarios</h2>
+  <p class="muted">TODO: three to five things a reviewer can try, each with the steps and what they should see.</p>
+  <div class="card">
+    <strong>Scenario 1: TODO title</strong>
+    <ol>
+      <li>TODO step</li>
+      <li>TODO step</li>
+    </ol>
+    <p><strong>Expected:</strong> TODO what the system shows and why.</p>
+  </div>
+
+  <h2 id="architecture">Architecture</h2>
+  <p class="muted">TODO: update the diagram once the design is known.</p>
+  <div class="card">
+<pre>
+Browser
+   |  HTTPS
+   v
+AWS App Runner  (one container)
+   |
+   +-- FastAPI  (app/main.py)
+   |      +-- static front end   (static/)
+   |      +-- JSON API           (/api/...)
+   |      +-- SQLite, seeded     (app/db.py, data/seed.json)
+   |
+   +-- LLM module (app/llm.py) --> Claude on Amazon Bedrock
+                                   (or Anthropic API via env var)
+</pre>
+  </div>
+
+  <h2 id="assumptions">Assumptions and tradeoffs</h2>
+  <p class="muted">TODO: copy the key points from ASSUMPTIONS.md.</p>
+  <ul>
+    <li>TODO assumption, and why it was reasonable.</li>
+    <li>TODO tradeoff, what was chosen and what was given up.</li>
+  </ul>
+
+  <h2 id="production">What would come next for production</h2>
+  <ul>
+    <li>TODO</li>
+  </ul>
+</main>
+</body>
+</html>

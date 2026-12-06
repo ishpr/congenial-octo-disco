@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Penguin take-home</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="/">App</a>
+    <a href="/walkthrough">Reviewer walkthrough</a>
+    <a href="/docs">API docs</a>
+  </nav>
+
+  <h1>Penguin take-home</h1>
+  <p class="muted">Hello-world scaffold. The rows below come from the seeded SQLite database.</p>
+
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Created</th></tr></thead>
+    <tbody id="items"><tr><td colspan="4">Loading…</td></tr></tbody>
+  </table>
+
+  <div class="card">
+    <button id="llm-btn" type="button">Check LLM connection</button>
+    <span id="llm-result" class="muted" role="status"></span>
+  </div>
+</main>
+
+<script>
+  // Plain fetch + DOM. No build step.
+  function cell(text) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    return td;
+  }
+
+  async function loadItems() {
+    const body = document.getElementById("items");
+    const items = await (await fetch("/api/items")).json();
+    body.replaceChildren(...items.map(item => {
+      const tr = document.createElement("tr");
+      tr.append(cell(item.id), cell(item.name), cell(item.status), cell(item.created_at));
+      return tr;
+    }));
+  }
+
+  document.getElementById("llm-btn").addEventListener("click", async () => {
+    const out = document.getElementById("llm-result");
+    out.textContent = "Calling…";
+    const r = await (await fetch("/api/llm-check")).json();
+    out.className = r.available ? "ok" : "warn";
+    out.textContent = r.available
+      ? `Connected via ${r.provider}: "${r.reply}"`
+      : `Not available (${r.error}). The app still runs without it.`;
+  });
+
+  loadItems();
+</script>
+</body>
+</html>

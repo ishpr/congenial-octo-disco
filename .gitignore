@@ -1,0 +1,13 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+data/*.db
+data/*.db-*
+dist/
+.DS_Store
+.idb/
+.claude/

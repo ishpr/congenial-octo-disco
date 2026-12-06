@@ -1,0 +1,7 @@
+{
+  "items": [
+    {"name": "Hello from the seed file", "status": "ready"},
+    {"name": "Second demo row", "status": "pending"},
+    {"name": "Third demo row", "status": "done"}
+  ]
+}
