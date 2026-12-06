@@ -15,7 +15,7 @@
   </nav>
 
   <h1>Penguin take-home</h1>
-  <p class="muted">Hello-world scaffold. The rows below come from the seeded SQLite database.</p>
+  <p class="muted">Hello-world scaffold. The rows below come from the data backend: <strong id="backend">…</strong>.</p>
 
   <table>
     <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Created</th></tr></thead>
@@ -57,6 +57,9 @@
   });
 
   loadItems();
+  fetch("/health").then(r => r.json()).then(h => {
+    document.getElementById("backend").textContent = h.data_backend;
+  });
 </script>
 </body>
 </html>

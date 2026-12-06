@@ -44,19 +44,18 @@
   <h2 id="architecture">Architecture</h2>
   <p class="muted">TODO: update the diagram once the design is known.</p>
   <div class="card">
-<pre>
-Browser
-   |  HTTPS
-   v
-AWS ECS Express Mode  (load balancer + one Fargate container)
-   |
-   +-- FastAPI  (app/main.py)
-   |      +-- static front end   (static/)
-   |      +-- JSON API           (/api/...)
-   |      +-- SQLite, seeded     (app/db.py, data/seed.json)
-   |
-   +-- LLM module (app/llm.py) --> Claude on Amazon Bedrock
-                                   (or Anthropic API via env var)
+<!-- Mermaid source. Edit the text; the script at the bottom of the page draws it.
+     If the CDN is unreachable the text below is shown as is. -->
+<pre class="mermaid">
+flowchart TD
+  U[Browser] -->|HTTPS| LB[ECS Express Mode: load balancer + one Fargate task]
+  LB --> API[FastAPI app/main.py]
+  API --> FE[Static front end static/]
+  API --> DB[(SQLite, seeded from data/seed.json)]
+  API --> AUD[(Audit log app/audit.py)]
+  API --> LLM[LLM module app/llm.py]
+  LLM --> BR[Claude on Amazon Bedrock]
+  API -. optional, DATA_BACKEND=snowflake .-> SF[(Snowflake app/snowflake_client.py)]
 </pre>
   </div>
 
@@ -72,5 +71,10 @@ AWS ECS Express Mode  (load balancer + one Fargate container)
     <li>TODO</li>
   </ul>
 </main>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "neutral" });
+</script>
 </body>
 </html>

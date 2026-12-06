@@ -1,0 +1,19 @@
+-- One-time Snowflake setup. Paste into a Snowsight worksheet and run all.
+-- Creates a dedicated warehouse, database, role and key-pair service user,
+-- all removable with infra/snowflake_teardown.sql.
+--
+-- Make a key pair first and paste the public half below:
+--   openssl genrsa 2048 | openssl pkcs8 -topk8 -nocrypt -outform DER -out key.der
+--   openssl pkey -inform DER -in key.der -pubout -outform DER | base64 | tr -d '\n'   # -> RSA_PUBLIC_KEY
+--   base64 < key.der | tr -d '\n'                                                    # -> SNOWFLAKE_PRIVATE_KEY_B64 in .env
+USE ROLE ACCOUNTADMIN;
+CREATE WAREHOUSE IF NOT EXISTS PENGUIN_WH WAREHOUSE_SIZE = XSMALL AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+CREATE DATABASE IF NOT EXISTS PENGUIN_TAKEHOME;
+CREATE ROLE IF NOT EXISTS PENGUIN_APP_ROLE;
+GRANT USAGE ON WAREHOUSE PENGUIN_WH TO ROLE PENGUIN_APP_ROLE;
+GRANT OWNERSHIP ON DATABASE PENGUIN_TAKEHOME TO ROLE PENGUIN_APP_ROLE COPY CURRENT GRANTS;
+GRANT OWNERSHIP ON SCHEMA PENGUIN_TAKEHOME.PUBLIC TO ROLE PENGUIN_APP_ROLE COPY CURRENT GRANTS;
+CREATE USER IF NOT EXISTS PENGUIN_APP TYPE = SERVICE DEFAULT_ROLE = PENGUIN_APP_ROLE DEFAULT_WAREHOUSE = PENGUIN_WH DEFAULT_NAMESPACE = PENGUIN_TAKEHOME.PUBLIC
+  RSA_PUBLIC_KEY = '<PASTE_PUBLIC_KEY_BASE64>';
+GRANT ROLE PENGUIN_APP_ROLE TO USER PENGUIN_APP;
+SELECT CURRENT_ORGANIZATION_NAME() || '-' || CURRENT_ACCOUNT_NAME() AS account_identifier; -- -> SNOWFLAKE_ACCOUNT

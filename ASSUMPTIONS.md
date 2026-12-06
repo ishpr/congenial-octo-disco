@@ -31,6 +31,11 @@ TODO
 - **Why:** no API keys to manage in the deployment (the instance role grants Bedrock access), and the provider can be swapped in one file.
 - **Cost:** the app must behave sensibly when no provider is configured, since reviewers running the zip may have neither.
 
+### Snowflake is optional and off by default
+- **Decision:** `DATA_BACKEND=sqlite|snowflake`, one plain `if` at each data read, one small module (`app/snowflake_client.py`). The zip and the default deployment use SQLite.
+- **Why:** reviewers need zero credentials; the switch shows the same code can read from a customer's warehouse.
+- **Cost:** two SQL dialects (placeholders differ). The audit log stays in SQLite either way.
+
 ### No front-end build step
 - **Decision:** plain HTML, CSS and JS served by FastAPI.
 - **Why:** one process, one command, nothing to compile, easy to change live.

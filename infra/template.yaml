@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   Penguin take-home. Everything the deployment needs lives in this one stack:
-  an ECR repository for the image, three IAM roles, an ECS cluster, and one
+  an ECR repository for the image, three IAM roles, one (optional) Snowflake secret, an ECS cluster, and one
   ECS Express Mode service (Fargate behind a load balancer with an HTTPS URL).
   Deleting the stack removes all of it (see destroy.sh).
 
@@ -13,6 +13,17 @@ Parameters:
       Tag of the image to run. Empty on the very first deploy, when only the
       ECR repository is created so there is somewhere to push the image.
 
+  DataBackend:
+    Type: String
+    Default: sqlite
+    AllowedValues: [sqlite, snowflake]
+    Description: Where the app reads its data. Set by DATA_BACKEND=snowflake ./deploy.sh
+  # Optional Snowflake credentials, passed by deploy.sh from .env. NoEcho keeps
+  # them out of the console and API output; they are stored in SnowflakeSecret.
+  SnowflakeAccount: { Type: String, Default: unset, NoEcho: true }
+  SnowflakeUser: { Type: String, Default: unset, NoEcho: true }
+  SnowflakePrivateKeyB64: { Type: String, Default: unset, NoEcho: true }
+
 Conditions:
   HasImage: !Not [!Equals [!Ref ImageTag, ""]]
 
@@ -22,6 +33,13 @@ Resources:
     Properties:
       RepositoryName: !Ref AWS::StackName
       EmptyOnDelete: true # lets stack deletion remove the repo even with images in it
+
+  # Optional Snowflake credentials ("unset" when Snowflake is not set up).
+  SnowflakeSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "${AWS::StackName}/snowflake"
+      SecretString: !Sub '{"SNOWFLAKE_ACCOUNT":"${SnowflakeAccount}","SNOWFLAKE_USER":"${SnowflakeUser}","SNOWFLAKE_PRIVATE_KEY_B64":"${SnowflakePrivateKeyB64}"}'
 
   # Lets ECS create and manage the load balancer, security groups and scaling.
   InfrastructureRole:
@@ -48,6 +66,14 @@ Resources:
             Action: sts:AssumeRole
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies: # read the Snowflake secret to inject it as env vars at task start
+        - PolicyName: read-snowflake-secret
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref SnowflakeSecret
 
   # What the running app is allowed to do: call Claude on Bedrock, nothing else.
   TaskRole:
@@ -98,6 +124,11 @@ Resources:
         Environment:
           - { Name: LLM_PROVIDER, Value: bedrock }
           - { Name: BEDROCK_REGION, Value: !Ref AWS::Region }
+          - { Name: DATA_BACKEND, Value: !Ref DataBackend }
+        Secrets: # each env var is one key of the JSON secret above
+          - { Name: SNOWFLAKE_ACCOUNT, ValueFrom: !Sub "${SnowflakeSecret}:SNOWFLAKE_ACCOUNT::" }
+          - { Name: SNOWFLAKE_USER, ValueFrom: !Sub "${SnowflakeSecret}:SNOWFLAKE_USER::" }
+          - { Name: SNOWFLAKE_PRIVATE_KEY_B64, ValueFrom: !Sub "${SnowflakeSecret}:SNOWFLAKE_PRIVATE_KEY_B64::" }
 
 Outputs:
   RepositoryUri:

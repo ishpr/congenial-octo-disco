@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Remove everything deploy.sh created:  ./destroy.sh
 # Deletes the one CloudFormation stack (ECS service and load balancer, ECR repo and its
-# images, IAM roles), cleans up logs, then lists anything still tagged
+# images, IAM roles, the Snowflake secret), cleans up logs, then lists anything still tagged
 # project=penguin-takehome. The tag listing can lag by a few minutes.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -11,6 +11,9 @@ echo "==> Deleting stack $STACK in account $(aws sts get-caller-identity --query
 aws cloudformation delete-stack --stack-name "$STACK"
 aws cloudformation wait stack-delete-complete --stack-name "$STACK"
 echo "==> Stack deleted"
+# Make sure the Snowflake secret is gone now, not after a recovery window.
+aws secretsmanager delete-secret --secret-id "$STACK/snowflake" --force-delete-without-recovery >/dev/null 2>&1 || true
+echo "==> If you set up Snowflake, also run infra/snowflake_teardown.sql in Snowsight"
 
 # ECS Express Mode leaves two free leftovers outside the stack: its log groups
 # and old task definitions. Remove those too.

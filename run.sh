@@ -14,6 +14,10 @@ if [ ! -d .venv ]; then
   .venv/bin/pip install --quiet --upgrade pip
 fi
 .venv/bin/pip install --quiet -r requirements.txt
+# Snowflake is optional and off by default; its driver is only installed when asked for.
+if [ "${DATA_BACKEND:-sqlite}" = "snowflake" ]; then
+  .venv/bin/pip install --quiet -r requirements-snowflake.txt
+fi
 
 PORT="${PORT:-8080}"
 echo "Starting on http://localhost:${PORT}  (walkthrough: http://localhost:${PORT}/walkthrough)"
