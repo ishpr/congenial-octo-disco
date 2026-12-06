@@ -28,7 +28,7 @@ if ! aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; t
   cfn_deploy ""
 fi
 
-# 2. Build for App Runner's architecture (x86_64) and push.
+# 2. Build for x86_64 (Fargate default) and push.
 REPO="$(output RepositoryUri)"
 TAG="$(date +%Y%m%d-%H%M%S)"
 echo "==> Building and pushing $REPO:$TAG"
@@ -36,8 +36,8 @@ aws ecr get-login-password | docker login --username AWS --password-stdin "${REP
 docker build --platform linux/amd64 --provenance=false -t "$REPO:$TAG" .
 docker push "$REPO:$TAG"
 
-# 3. Point the App Runner service at the new image (creates it the first time).
-echo "==> Deploying service (first deploy takes about 5 minutes)"
+# 3. Point the ECS service at the new image (creates it the first time).
+echo "==> Deploying service (first deploy takes several minutes)"
 cfn_deploy "$TAG"
 
 URL="$(output ServiceUrl)"
@@ -46,5 +46,5 @@ for _ in $(seq 1 30); do
   if curl -fsS "$URL/health"; then echo; echo "==> Live at $URL"; exit 0; fi
   sleep 5
 done
-echo "Service did not answer /health in time. Check the App Runner console logs." >&2
+echo "Service did not answer /health in time. Check the ECS console (cluster penguin-takehome) for task logs." >&2
 exit 1

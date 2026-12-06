@@ -2,7 +2,7 @@
 
 Provider is chosen by LLM_PROVIDER (see app/config.py):
   bedrock   -> Claude on Amazon Bedrock, using whatever AWS credentials are present
-               (the App Runner instance role when deployed, your profile locally)
+               (the ECS task role when deployed, your profile locally)
   anthropic -> the Anthropic API, using ANTHROPIC_API_KEY
 
 Prompts do not live here. Keep them in app/prompts.py (create on the day) so they

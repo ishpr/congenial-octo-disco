@@ -22,7 +22,7 @@ TODO
 ## Technical tradeoffs
 
 ### SQLite on the container's local disk
-- **Decision:** one SQLite file, created and seeded at startup, on a single App Runner instance.
+- **Decision:** one SQLite file, created and seeded at startup, on a single Fargate task.
 - **Why:** zero setup for reviewers and for the one-command run from the zip.
 - **Cost:** data resets on every deploy or restart, and the service is pinned to one instance. Production would use a managed database (RDS or Aurora).
 

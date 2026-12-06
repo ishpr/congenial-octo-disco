@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   Penguin take-home. Everything the deployment needs lives in this one stack:
-  an ECR repository for the image, two IAM roles, and one App Runner service.
+  an ECR repository for the image, three IAM roles, an ECS cluster, and one
+  ECS Express Mode service (Fargate behind a load balancer with an HTTPS URL).
   Deleting the stack removes all of it (see destroy.sh).
 
 Parameters:
@@ -22,28 +23,41 @@ Resources:
       RepositoryName: !Ref AWS::StackName
       EmptyOnDelete: true # lets stack deletion remove the repo even with images in it
 
-  # Lets App Runner pull the image from ECR.
-  AccessRole:
+  # Lets ECS create and manage the load balancer, security groups and scaling.
+  InfrastructureRole:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
           - Effect: Allow
-            Principal: { Service: build.apprunner.amazonaws.com }
+            Principal: { Service: ecs.amazonaws.com }
             Action: sts:AssumeRole
       ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess
+        - arn:aws:iam::aws:policy/service-role/AmazonECSInfrastructureRoleforExpressGatewayServices
 
-  # What the running app is allowed to do: call Claude on Bedrock, nothing else.
-  InstanceRole:
+  # Lets the task pull the image from ECR and write logs.
+  ExecutionRole:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
           - Effect: Allow
-            Principal: { Service: tasks.apprunner.amazonaws.com }
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  # What the running app is allowed to do: call Claude on Bedrock, nothing else.
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
             Action: sts:AssumeRole
       Policies:
         - PolicyName: bedrock-invoke
@@ -56,44 +70,38 @@ Resources:
                   - bedrock:InvokeModelWithResponseStream
                 Resource: "*"
 
-  # Exactly one instance, because SQLite lives on the instance's local disk.
-  Scaling:
-    Type: AWS::AppRunner::AutoScalingConfiguration
-    Condition: HasImage
+  Cluster:
+    Type: AWS::ECS::Cluster
     Properties:
-      AutoScalingConfigurationName: !Sub "${AWS::StackName}-one"
-      MinSize: 1
-      MaxSize: 1
+      ClusterName: !Ref AWS::StackName
 
+  # ECS Express Mode: one Fargate task behind a managed load balancer, with a
+  # public HTTPS URL. Uses the account's default VPC.
   Service:
-    Type: AWS::AppRunner::Service
+    Type: AWS::ECS::ExpressGatewayService
     Condition: HasImage
     Properties:
       ServiceName: !Ref AWS::StackName
-      AutoScalingConfigurationArn: !GetAtt Scaling.AutoScalingConfigurationArn
-      InstanceConfiguration:
-        Cpu: "0.25 vCPU"
-        Memory: "0.5 GB"
-        InstanceRoleArn: !GetAtt InstanceRole.Arn
-      HealthCheckConfiguration:
-        Protocol: HTTP
-        Path: /health
-      SourceConfiguration:
-        AutoDeploymentsEnabled: false
-        AuthenticationConfiguration:
-          AccessRoleArn: !GetAtt AccessRole.Arn
-        ImageRepository:
-          ImageRepositoryType: ECR
-          ImageIdentifier: !Sub "${Repository.RepositoryUri}:${ImageTag}"
-          ImageConfiguration:
-            Port: "8080"
-            RuntimeEnvironmentVariables:
-              - { Name: LLM_PROVIDER, Value: bedrock }
-              - { Name: BEDROCK_REGION, Value: !Ref AWS::Region }
+      Cluster: !Ref Cluster
+      InfrastructureRoleArn: !GetAtt InfrastructureRole.Arn
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      Cpu: "256"
+      Memory: "512"
+      HealthCheckPath: /health
+      ScalingTarget: # exactly one task, because SQLite lives on the task's local disk
+        MinTaskCount: 1
+        MaxTaskCount: 1
+      PrimaryContainer:
+        Image: !Sub "${Repository.RepositoryUri}:${ImageTag}"
+        ContainerPort: 8080
+        Environment:
+          - { Name: LLM_PROVIDER, Value: bedrock }
+          - { Name: BEDROCK_REGION, Value: !Ref AWS::Region }
 
 Outputs:
   RepositoryUri:
     Value: !GetAtt Repository.RepositoryUri
   ServiceUrl:
     Condition: HasImage
-    Value: !Sub "https://${Service.ServiceUrl}"
+    Value: !GetAtt Service.Endpoint

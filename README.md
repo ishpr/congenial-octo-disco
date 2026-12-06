@@ -2,8 +2,8 @@
 
 TODO: one paragraph on the problem and the approach.
 
-- Live app: TODO URL
-- Reviewer walkthrough: TODO URL`/walkthrough` (also served locally at `/walkthrough`)
+- Live app: https://pe-5d6389bb4c01449b8bad762bd49a82ec.ecs.us-east-2.on.aws
+- Reviewer walkthrough: https://pe-5d6389bb4c01449b8bad762bd49a82ec.ecs.us-east-2.on.aws/walkthrough (also served locally at `/walkthrough`)
 - Assumptions and tradeoffs: [ASSUMPTIONS.md](ASSUMPTIONS.md)
 
 ## Run locally
@@ -54,9 +54,9 @@ Requires the AWS CLI with credentials and Docker running.
 ./deploy.sh
 ```
 
-Builds the image, pushes it to ECR, and creates or updates one App Runner
+Builds the image, pushes it to ECR, and creates or updates one ECS Express Mode
 service. Prints the public URL when `/health` answers. Run it again to ship
-changes (about 3 to 5 minutes).
+changes (several minutes; the URL stays the same unless you destroy the stack).
 
 ## Tear down
 
@@ -64,7 +64,7 @@ changes (about 3 to 5 minutes).
 ./destroy.sh
 ```
 
-Deletes the single CloudFormation stack `penguin-takehome` (App Runner service,
+Deletes the single CloudFormation stack `penguin-takehome` (ECS service and load balancer,
 ECR repository and images, IAM roles). Every resource is tagged
 `project=penguin-takehome`; the script lists anything with that tag that is
 left over.
